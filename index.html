@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Собака на Сапсане</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; }
+  body { background: #141416; color: #f5f5f7; display: flex; justify-content: center; align-items: center; min-height: 100vh; overflow-x: hidden; }
+  .app { width: 100%; max-width: 520px; background: #1c1c1e; border-radius: 22px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.6); border: 1px solid #2c2c2e; display: flex; flex-direction: column; }
+  .app:fullscreen { max-width: 100vw; width: 100vw; height: 100vh; border-radius: 0; border: none; }
+  .canvas-wrap { position: relative; width: 100%; height: 290px; background: #74b9ff; overflow: hidden; flex-shrink: 0; }
+  .app:fullscreen .canvas-wrap { flex: 1; height: auto; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .top-hud { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
+  .badges-left { display: flex; flex-direction: column; gap: 6px; }
+  .badge { background: rgba(28, 28, 30, 0.78); backdrop-filter: blur(6px); color: #fff; padding: 5px 12px; border-radius: 16px; font-weight: 600; font-size: 13px; width: fit-content; }
+  .top-btns { display: flex; gap: 8px; pointer-events: auto; }
+  .circle-btn { width: 38px; height: 38px; border-radius: 50%; border: none; background: rgba(28, 28, 30, 0.78); backdrop-filter: blur(6px); color: #fff; font-size: 15px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .circle-btn:active { transform: scale(0.92); }
+  .on-screen-controls { position: absolute; bottom: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none; z-index: 5; }
+  .dir-btns { display: flex; gap: 10px; pointer-events: auto; }
+  .action-btns { display: flex; gap: 10px; pointer-events: auto; }
+  .hud-btn { width: 58px; height: 58px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.35); background: rgba(28, 28, 30, 0.55); backdrop-filter: blur(4px); color: #fff; font-size: 13px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation; }
+  .hud-btn:active, .hud-btn.active { background: rgba(138, 180, 248, 0.75); color: #141416; transform: scale(0.95); }
+  .hud-btn span { font-size: 18px; line-height: 1; margin-bottom: 2px; }
+  .alert-banner { position: absolute; top: 54px; left: 50%; transform: translateX(-50%); background: rgba(220, 38, 38, 0.9); color: #fff; padding: 6px 14px; border-radius: 14px; font-size: 13px; font-weight: 700; white-space: nowrap; z-index: 6; animation: pulse 0.8s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.65; } }
+  .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px 14px; text-align: center; border-bottom: 1px solid #2c2c2e; background: #1c1c1e; }
+  .metric-label { font-size: 11px; color: #8e8e93; margin-bottom: 3px; }
+  .metric-val { font-size: 15px; font-weight: 700; color: #ffffff; }
+  .controls { padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; background: #1c1c1e; }
+  .game-bar { display: flex; justify-content: space-between; align-items: center; background: #252528; padding: 8px 12px; border-radius: 12px; font-size: 13px; }
+  .balance-meter { flex: 1; height: 8px; background: #3a3a3c; border-radius: 4px; margin: 0 12px; position: relative; overflow: hidden; }
+  .balance-fill { position: absolute; top: 0; bottom: 0; left: 50%; width: 14px; transform: translateX(-50%); background: #30d158; border-radius: 4px; }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
+  .control-group label { display: block; font-size: 12px; color: #d1d1d6; margin-bottom: 6px; }
+  .slider-row { display: flex; align-items: center; gap: 8px; }
+  input[type="range"] { flex: 1; accent-color: #8ab4f8; height: 6px; }
+  select { width: 100%; padding: 9px 10px; border-radius: 10px; background: #2c2c2e; color: #fff; border: 1px solid #3a3a3c; font-size: 14px; outline: none; }
+  .overlay { position: absolute; inset: 0; background: rgba(20, 20, 22, 0.88); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 20px; z-index: 15; }
+  .overlay h2 { font-size: 20px; margin-bottom: 8px; }
+  .overlay p { font-size: 13px; color: #aeaeb2; margin-bottom: 16px; max-width: 300px; line-height: 1.4; }
+  .primary-btn { padding: 11px 24px; border-radius: 12px; border: none; background: #8ab4f8; color: #141416; font-weight: 700; font-size: 14px; cursor: pointer; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="app" id="appRoot">
+  <div class="canvas-wrap">
+    <canvas id="simCanvas" width="520" height="290"></canvas>
+
+    <div class="top-hud">
+      <div class="badges-left">
+        <div class="badge" id="speedBadge">250 км/ч</div>
+        <div class="badge" id="levelBadge">Уровень 1: Москва — Тверь</div>
+      </div>
+      <div class="top-btns">
+        <button class="circle-btn" id="soundBtn" title="Звук">🔇</button>
+        <button class="circle-btn" id="nightBtn" title="День/Ночь">☀️</button>
+        <button class="circle-btn" id="fsBtn" title="На весь экран">⛶</button>
+        <button class="circle-btn" id="pauseBtn" title="Пауза">⏸</button>
+      </div>
+    </div>
+
+    <div class="alert-banner hidden" id="alertBanner">⚠️ СТАНЦИЯ! ПРИГНИСЬ ОТ ОХРАНЫ!</div>
+
+    <div class="on-screen-controls">
+      <div class="dir-btns">
+        <button class="hud-btn" id="btnLeft"><span>⬅️</span>Влево</button>
+        <button class="hud-btn" id="btnRight"><span>➡️</span>Вправо</button>
+      </div>
+      <div class="action-btns">
+        <button class="hud-btn" id="btnCrouch"><span>⬇️</span>Присесть</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="startOverlay">
+      <h2>Собака на крыше «Сапсана»</h2>
+      <p>Держите равновесие на перегонах от Москвы до Питера и пригибайтесь на станциях, чтобы не заметила охрана!</p>
+      <button class="primary-btn" id="startBtn">Поехали!</button>
+    </div>
+
+    <div class="overlay hidden" id="levelOverlay">
+      <h2 id="levelTitle">Станция пройдена!</h2>
+      <p id="levelDesc">Охрана не заметила собаку. Готовы к следующему перегону?</p>
+      <button class="primary-btn" id="nextLevelBtn">Следующий уровень</button>
+    </div>
+
+    <div class="overlay hidden" id="gameOverOverlay">
+      <h2 id="overTitle">Игра окончена!</h2>
+      <p id="finalScoreText">Счёт: 0</p>
+      <button class="primary-btn" id="restartBtn">Начать заново</button>
+    </div>
+  </div>
+
+  <div class="metrics">
+    <div>
+      <div class="metric-label">Скорость поезда</div>
+      <div class="metric-val" id="mSpeed">250 км/ч</div>
+    </div>
+    <div>
+      <div class="metric-label">Сила ветра</div>
+      <div class="metric-val" id="mWind">384,0 Н</div>
+    </div>
+    <div>
+      <div class="metric-label">Шкала Бофорта</div>
+      <div class="metric-val" id="mBeaufort">12 б.</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="game-bar">
+      <span>Очки: <b id="scoreVal">0</b></span>
+      <div class="balance-meter">
+        <div class="balance-fill" id="balanceBar"></div>
+      </div>
+      <span id="distVal">0 / 160 км</span>
+    </div>
+
+    <div class="row-2">
+      <div class="control-group">
+        <label for="speedSlider">Макс. скорость: <b id="sliderVal">250 км/ч</b></label>
+        <div class="slider-row">
+          <input type="range" id="speedSlider" min="80" max="350" value="250">
+        </div>
+      </div>
+
+      <div class="control-group">
+        <label for="breedSelect">Порода собаки</label>
+        <select id="breedSelect">
+          <option value="corgi" selected>Корги</option>
+          <option value="husky">Хаски</option>
+          <option value="dachshund">Такса</option>
+          <option value="shepherd">Овчарка</option>
+        </select>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('simCanvas');
+const ctx = canvas.getContext('2d');
+
+const levels = [
+  { name: "Уровень 1: Москва — Тверь", dist: 165, windMult: 1.0, bgStart: 0.0, bgEnd: 0.25 },
+  { name: "Уровень 2: Тверь — Бологое", dist: 160, windMult: 1.2, bgStart: 0.25, bgEnd: 0.55 },
+  { name: "Уровень 3: Бологое — Чудово", dist: 205, windMult: 1.35, bgStart: 0.55, bgEnd: 0.8 },
+  { name: "Уровень 4: Чудово — Санкт-Петербург", dist: 120, windMult: 1.5, bgStart: 0.8, bgEnd: 1.0 }
+];
+
+const breeds = {
+  corgi: { body: '#d97724', belly: '#fff7ed', ears: '#b45309', len: 46, h: 24, area: 0.13 },
+  husky: { body: '#64748b', belly: '#f8fafc', ears: '#334155', len: 54, h: 32, area: 0.17 },
+  dachshund: { body: '#78350f', belly: '#92400e', ears: '#451a03', len: 62, h: 18, area: 0.11 },
+  shepherd: { body: '#b45309', belly: '#292524', ears: '#1c1917', len: 56, h: 34, area: 0.18 }
+};
+
+const state = {
+  running: false,
+  paused: false,
+  night: false,
+  sound: false,
+  levelIdx: 0,
+  targetSpeed: 250,
+  currentSpeed: 0,
+  levelDist: 0,
+  phase: 'cruise',
+  stopTimer: 0,
+  guardAlpha: 0,
+  guardX: 460,
+  guardDir: -1,
+  breed: 'corgi',
+  score: 0,
+  balance: 0,
+  crouching: false,
+  poleOffset: 0,
+  cloudOffset: 0,
+  bgOffset: 0,
+  bones: [],
+  keys: { left: false, right: false }
+};
+
+let audioCtx = null;
+function initAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+}
+function playBark() {
+  if (!state.sound || !audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(320, audioCtx.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(140, audioCtx.currentTime + 0.14);
+  gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.15);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(); osc.stop(audioCtx.currentTime + 0.15);
+}
+
+function updatePhysicsUI() {
+  const spd = Math.round(state.currentSpeed);
+  const v = spd / 3.6;
+  const force = 0.5 * 1.225 * v * v * 1.05 * breeds[state.breed].area;
+  let beaufort = 0;
+  const bLimits = [1, 5, 11, 19, 28, 38, 49, 61, 74, 88, 102, 117];
+  for (let i = 0; i < bLimits.length; i++) {
+    if (spd > bLimits[i]) beaufort = i + 1;
+  }
+  document.getElementById('speedBadge').textContent = `${spd} км/ч`;
+  document.getElementById('mSpeed').textContent = `${spd} км/ч`;
+  document.getElementById('mWind').textContent = `${force.toFixed(1).replace('.', ',')} Н`;
+  document.getElementById('mBeaufort').textContent = `${beaufort} б.`;
+}
+
+document.getElementById('speedSlider').addEventListener('input', e => {
+  state.targetSpeed = Number(e.target.value);
+  document.getElementById('sliderVal').textContent = `${state.targetSpeed} км/ч`;
+});
+
+document.getElementById('breedSelect').addEventListener('change', e => {
+  state.breed = e.target.value;
+  updatePhysicsUI();
+  playBark();
+});
+
+document.getElementById('pauseBtn').addEventListener('click', () => {
+  if (!state.running) return;
+  state.paused = !state.paused;
+  document.getElementById('pauseBtn').textContent = state.paused ? '▶' : '⏸';
+});
+
+document.getElementById('nightBtn').addEventListener('click', () => {
+  state.night = !state.night;
+  document.getElementById('nightBtn').textContent = state.night ? '🌙' : '☀️';
+});
+
+document.getElementById('soundBtn').addEventListener('click', () => {
+  initAudio();
+  state.sound = !state.sound;
+  document.getElementById('soundBtn').textContent = state.sound ? '🔊' : '🔇';
+  if (state.sound) playBark();
+});
+
+document.getElementById('fsBtn').addEventListener('click', () => {
+  const root = document.getElementById('appRoot');
+  if (!document.fullscreenElement) {
+    root.requestFullscreen().catch(() => {});
+  } else {
+    document.exitFullscreen().catch(() => {});
+  }
+});
+
+function bindHold(id, onStart, onEnd) {
+  const el = document.getElementById(id);
+  const start = e => { if (e.cancelable) e.preventDefault(); el.classList.add('active'); onStart(); };
+  const end = e => { if (e && e.cancelable) e.preventDefault(); el.classList.remove('active'); onEnd(); };
+  el.addEventListener('mousedown', start);
+  el.addEventListener('mouseup', end);
+  el.addEventListener('mouseleave', end);
+  el.addEventListener('touchstart', start, { passive: false });
+  el.addEventListener('touchend', end);
+}
+
+bindHold('btnLeft', () => state.keys.left = true, () => state.keys.left = false);
+bindHold('btnRight', () => state.keys.right = true, () => state.keys.right = false);
+bindHold('btnCrouch', () => state.crouching = true, () => state.crouching = false);
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') state.keys.left = true;
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') state.keys.right = true;
+  if (e.code === 'ArrowDown' || e.code === 'KeyS' || e.code === 'Space') state.crouching = true;
+});
+window.addEventListener('keyup', e => {
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') state.keys.left = false;
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') state.keys.right = false;
+  if (e.code === 'ArrowDown' || e.code === 'KeyS' || e.code === 'Space') state.crouching = false;
+});
+
+function initLevel(idx) {
+  state.levelIdx = idx;
+  const lvl = levels[idx];
+  state.levelDist = 0;
+  state.phase = 'accel';
+  state.currentSpeed = 60;
+  state.balance = 0;
+  state.guardAlpha = 0;
+  state.guardX = 460;
+  state.bones = [];
+  document.getElementById('levelBadge').textContent = lvl.name;
+  document.getElementById('distVal').textContent = `0 / ${lvl.dist} км`;
+  document.getElementById('alertBanner').classList.add('hidden');
+}
+
+function startGame() {
+  initAudio();
+  state.score = 0;
+  initLevel(0);
+  state.running = true;
+  state.paused = false;
+  document.getElementById('startOverlay').classList.add('hidden');
+  document.getElementById('gameOverOverlay').classList.add('hidden');
+  document.getElementById('levelOverlay').classList.add('hidden');
+  playBark();
+}
+
+document.getElementById('startBtn').addEventListener('click', startGame);
+document.getElementById('restartBtn').addEventListener('click', startGame);
+document.getElementById('nextLevelBtn').addEventListener('click', () => {
+  const next = (state.levelIdx + 1) % levels.length;
+  initLevel(next);
+  state.running = true;
+  document.getElementById('levelOverlay').classList.add('hidden');
+});
+
+function drawBackground(w, h) {
+  const lvl = levels[state.levelIdx];
+  const progress = lvl.bgStart + (state.levelDist / lvl.dist) * (lvl.bgEnd - lvl.bgStart);
+
+  ctx.fillStyle = state.night ? '#0f172a' : (progress > 0.75 ? '#64748b' : '#74b9ff');
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.fillStyle = state.night ? '#1e293b' : 'rgba(51, 65, 85, 0.28)';
+  if (progress < 0.22) {
+    for (let i = 0; i < 6; i++) {
+      const bx = ((i * 110 - state.bgOffset) % (w + 110) + (w + 110)) % (w + 110) - 50;
+      const bh = 60 + (i % 3) * 35;
+      ctx.fillRect(bx, 235 - bh, 45, bh);
+      if (i % 2 === 0) {
+        ctx.beginPath();
+        ctx.moveTo(bx + 10, 235 - bh);
+        ctx.lineTo(bx + 22, 205 - bh);
+        ctx.lineTo(bx + 35, 235 - bh);
+        ctx.fill();
+      }
+    }
+  } else if (progress < 0.78) {
+    for (let i = 0; i < 9; i++) {
+      const tx = ((i * 75 - state.bgOffset) % (w + 80) + (w + 80)) % (w + 80) - 40;
+      ctx.beginPath();
+      ctx.moveTo(tx, 235);
+      ctx.lineTo(tx + 22, 175 - (i % 2) * 20);
+      ctx.lineTo(tx + 44, 235);
+      ctx.fill();
+    }
+  } else {
+    for (let i = 0; i < 5; i++) {
+      const sx = ((i * 140 - state.bgOffset) % (w + 140) + (w + 140)) % (w + 140) - 60;
+      ctx.fillRect(sx, 190, 70, 45);
+      ctx.beginPath();
+      ctx.moveTo(sx + 28, 190);
+      ctx.lineTo(sx + 35, 115);
+      ctx.lineTo(sx + 42, 190);
+      ctx.fill();
+    }
+  }
+}
+
+function draw() {
+  const w = canvas.width;
+  const h = canvas.height;
+
+  drawBackground(w, h);
+
+  ctx.strokeStyle = state.night ? '#334155' : '#4b5563';
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 3; i++) {
+    const px = ((i * 240 - state.poleOffset) % (w + 240) + (w + 240)) % (w + 240) - 40;
+    ctx.beginPath();
+    ctx.moveTo(px, 25);
+    ctx.lineTo(px, 235);
+    ctx.moveTo(px - 18, 50);
+    ctx.lineTo(px + 18, 50);
+    ctx.stroke();
+  }
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, 50);
+  ctx.lineTo(w, 50);
+  ctx.stroke();
+
+  ctx.fillStyle = state.night ? '#14532d' : '#558b2f';
+  ctx.fillRect(0, 235, w, 55);
+  ctx.fillStyle = '#4b5563';
+  ctx.fillRect(0, 228, w, 10);
+
+  if (state.phase === 'slowing' || state.phase === 'stopped' || state.guardAlpha > 0.02) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0.2, state.guardAlpha);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(0, 218, w, 14);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(0, 218, w, 3);
+    ctx.restore();
+  }
+
+  const trainY = 172;
+  ctx.fillStyle = '#f8fafc';
+  ctx.beginPath();
+  ctx.moveTo(0, trainY);
+  ctx.lineTo(310, trainY);
+  ctx.quadraticCurveTo(395, trainY + 2, 430, trainY + 48);
+  ctx.lineTo(430, trainY + 56);
+  ctx.lineTo(0, trainY + 56);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#dc2626';
+  ctx.fillRect(0, trainY + 38, 422, 6);
+  ctx.fillStyle = '#1d4ed8';
+  ctx.fillRect(0, trainY + 44, 428, 5);
+
+  ctx.fillStyle = '#1e293b';
+  ctx.beginPath();
+  ctx.moveTo(315, trainY + 5);
+  ctx.quadraticCurveTo(360, trainY + 7, 380, trainY + 26);
+  ctx.lineTo(315, trainY + 26);
+  ctx.closePath();
+  ctx.fill();
+
+  for (let wx = 24; wx <= 260; wx += 52) {
+    ctx.fillStyle = state.night ? '#fde047' : '#1e293b';
+    ctx.fillRect(wx, trainY + 10, 36, 17);
+  }
+
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(95, trainY);
+  ctx.lineTo(75, trainY - 22);
+  ctx.lineTo(105, trainY - 40);
+  ctx.moveTo(85, trainY - 40);
+  ctx.lineTo(125, trainY - 40);
+  ctx.stroke();
+
+  ctx.fillStyle = '#fef08a';
+  state.bones.forEach(b => {
+    ctx.fillRect(b.x, b.y, 16, 6);
+    ctx.beginPath();
+    ctx.arc(b.x, b.y + 3, 4, 0, Math.PI * 2);
+    ctx.arc(b.x + 16, b.y + 3, 4, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  const b = breeds[state.breed];
+  const dogX = 195 + state.balance * 0.65;
+  const crouchScaleY = state.crouching ? 0.45 : 1.0;
+  const actualH = b.h * crouchScaleY;
+  const baseRoofY = trainY - actualH + (state.crouching ? 3 : 0);
+
+  ctx.save();
+  ctx.translate(dogX, baseRoofY + actualH / 2);
+  ctx.rotate((state.balance / 100) * 0.35);
+  ctx.scale(1, crouchScaleY);
+
+  const wave = Math.sin(Date.now() / 60) * (state.currentSpeed / 65);
+  ctx.fillStyle = '#ef4444';
+  ctx.beginPath();
+  ctx.moveTo(-5, -b.h / 2 + 4);
+  ctx.lineTo(-b.len - 18, -b.h / 2 - 4 + wave);
+  ctx.lineTo(-b.len - 12, 6 + wave);
+  ctx.lineTo(-5, 2);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = b.body;
+  ctx.fillRect(-b.len / 2, -b.h / 2, b.len, b.h);
+  ctx.fillStyle = b.belly;
+  ctx.fillRect(-b.len / 2 + 4, 2, b.len - 8, b.h / 2 - 2);
+
+  ctx.fillStyle = b.body;
+  ctx.fillRect(b.len / 2 - 12, -b.h / 2 - 12, 20, 18);
+  ctx.fillStyle = b.ears;
+  ctx.beginPath();
+  ctx.moveTo(b.len / 2 - 10, -b.h / 2 - 12);
+  ctx.lineTo(b.len / 2 - 6, -b.h / 2 - 24);
+  ctx.lineTo(b.len / 2, -b.h / 2 - 12);
+  ctx.fill();
+
+  ctx.fillStyle = '#38bdf8';
+  ctx.beginPath();
+  ctx.arc(b.len / 2 + 4, -b.h / 2 - 4, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.restore();
+
+  if (state.guardAlpha > 0.01) {
+    ctx.save();
+    ctx.globalAlpha = state.guardAlpha;
+    const gx = state.guardX;
+    const gy = 218;
+
+    const beamGrad = ctx.createLinearGradient(gx, gy - 32, gx - 55, gy - 110);
+    beamGrad.addColorStop(0, 'rgba(254, 240, 138, 0.75)');
+    beamGrad.addColorStop(1, 'rgba(254, 240, 138, 0.0)');
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(gx - 6, gy - 32);
+    ctx.lineTo(gx - 95, gy - 115);
+    ctx.lineTo(gx - 15, gy - 115);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#1e3a8a';
+    ctx.fillRect(gx - 10, gy - 38, 20, 26);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(gx - 8, gy - 12, 7, 12);
+    ctx.fillRect(gx + 1, gy - 12, 7, 12);
+    ctx.fillStyle = '#fed7aa';
+    ctx.beginPath();
+    ctx.arc(gx, gy - 45, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1e3a8a';
+    ctx.fillRect(gx - 9, gy - 53, 18, 5);
+    ctx.fillRect(gx - 12, gy - 49, 14, 2);
+
+    ctx.restore();
+  }
+}
+
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime = now;
+
+  if (state.running && !state.paused) {
+    const lvl = levels[state.levelIdx];
+
+    if (state.phase === 'accel') {
+      state.currentSpeed += (state.targetSpeed - state.currentSpeed) * dt * 1.6;
+      if (Math.abs(state.targetSpeed - state.currentSpeed) < 5) state.phase = 'cruise';
+    } else if (state.phase === 'cruise') {
+      state.currentSpeed += (state.targetSpeed - state.currentSpeed) * dt * 2.5;
+      if (state.levelDist >= lvl.dist * 0.85) {
+        state.phase = 'slowing';
+        document.getElementById('alertBanner').classList.remove('hidden');
+      }
+    } else if (state.phase === 'slowing') {
+      state.currentSpeed = Math.max(0, state.currentSpeed - 95 * dt);
+      state.guardAlpha = Math.min(1, state.guardAlpha + dt * 0.7);
+      state.balance *= Math.pow(0.08, dt);
+      if (state.currentSpeed <= 1) {
+        state.currentSpeed = 0;
+        state.phase = 'stopped';
+        state.stopTimer = 5.0;
+        state.guardX = 360;
+      }
+    } else if (state.phase === 'stopped') {
+      state.balance = 0;
+      state.guardAlpha = Math.min(1, state.guardAlpha + dt * 1.5);
+      state.stopTimer -= dt;
+      state.guardX += state.guardDir * 68 * dt;
+      if (state.guardX < 130) state.guardDir = 1;
+      if (state.guardX > 380) state.guardDir = -1;
+
+      const dogX = 195;
+      if (!state.crouching && Math.abs((state.guardX - 55) - dogX) < 42) {
+        state.running = false;
+        document.getElementById('alertBanner').classList.add('hidden');
+        document.getElementById('overTitle').textContent = 'Вас заметила охрана!';
+        document.getElementById('finalScoreText').textContent = `На станции нужно зажимать кнопку «Присесть». Счёт: ${state.score}`;
+        document.getElementById('gameOverOverlay').classList.remove('hidden');
+      }
+
+      if (state.stopTimer <= 0) {
+        state.running = false;
+        state.guardAlpha = 0;
+        document.getElementById('alertBanner').classList.add('hidden');
+        document.getElementById('levelTitle').textContent = `${lvl.name} — пройдено!`;
+        document.getElementById('levelDesc').textContent = `Охрана ушла, путь свободен. Очки: ${state.score}`;
+        document.getElementById('levelOverlay').classList.remove('hidden');
+      }
+    }
+
+    const pxSpeed = state.currentSpeed * 2.3;
+    state.poleOffset += pxSpeed * dt;
+    state.cloudOffset += pxSpeed * 0.15 * dt;
+    state.bgOffset += pxSpeed * 0.08 * dt;
+
+    if (state.phase !== 'stopped') {
+      state.levelDist = Math.min(lvl.dist, state.levelDist + (state.currentSpeed / 3600) * dt * 45);
+      state.score += Math.round(state.currentSpeed * dt * 0.15);
+    }
+
+    document.getElementById('scoreVal').textContent = state.score;
+    document.getElementById('distVal').textContent = `${Math.floor(state.levelDist)} / ${lvl.dist} км`;
+    updatePhysicsUI();
+
+    if (state.phase === 'cruise' || state.phase === 'accel') {
+      const windGust = (Math.sin(now / 430) + Math.cos(now / 270)) * (state.currentSpeed / 80) * lvl.windMult;
+      state.balance += windGust * dt * 30;
+      if (state.keys.left) state.balance -= 125 * dt;
+      if (state.keys.right) state.balance += 125 * dt;
+    }
+
+    if (state.phase === 'cruise' && Math.random() < 0.015) {
+      state.bones.push({ x: canvas.width + 20, y: 148 });
+    }
+    state.bones.forEach(b => b.x -= pxSpeed * 0.85 * dt);
+    state.bones = state.bones.filter(b => {
+      const dogX = 195 + state.balance * 0.65;
+      if (!state.crouching && Math.abs(b.x - dogX) < 30) {
+        state.score += 50;
+        playBark();
+        return false;
+      }
+      return b.x > -30;
+    });
+
+    const bar = document.getElementById('balanceBar');
+    const pct = 50 + (state.balance / 2);
+    bar.style.left = `${Math.max(5, Math.min(95, pct))}%`;
+    bar.style.background = Math.abs(state.balance) > 70 ? '#ff453a' : '#30d158';
+
+    if (Math.abs(state.balance) >= 100 && (state.phase === 'cruise' || state.phase === 'accel')) {
+      state.running = false;
+      document.getElementById('overTitle').textContent = 'Собаку сдуло ветром!';
+      document.getElementById('finalScoreText').textContent = `Удерживайте баланс кнопками Влево и Вправо. Счёт: ${state.score}`;
+      document.getElementById('gameOverOverlay').classList.remove('hidden');
+    }
+  }
+
+  draw();
+  requestAnimationFrame(loop);
+}
+
+updatePhysicsUI();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
